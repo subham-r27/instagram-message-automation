@@ -61,10 +61,19 @@ Let us know if this interests you — we’d love to connect ✨""",
     # Add more messages as needed
 ]
 
-# Limit the number of messages sent in total and within a specific timeframe
-max_messages = 2  # Set the max number of messages to not be detected as a bot
-messages_sent = 0   # This is the variable for the number of messages sent total when the script is run
-time_interval = 60  # Set the time interval in seconds
+# --- pacing (faster = higher spam / automation detection risk) ---
+# None = process every row in the CSV. Set an int (e.g. 10) to cap sends per run ("stress test").
+MAX_MESSAGES_PER_RUN = None
+# False = paste the whole message at once (fast). True = type one character at a time (slow).
+HUMAN_LIKE_TYPING = False
+TYPING_DELAY_PER_CHAR = (0.05, 0.12)  # only used if HUMAN_LIKE_TYPING is True
+# Random pause after each successful send, in seconds (was ~3.2–4.5).
+DELAY_AFTER_SEND_SEC = (1.0, 2.0)
+# Long cooldown: 0 = disabled. If N > 0, after every N successful sends, wait LONG_COOLDOWN_SEC.
+LONG_COOLDOWN_AFTER_EVERY_N_SENDS = 0
+LONG_COOLDOWN_SEC = (120, 300)  # 2–5 minutes when enabled
+
+messages_sent = 0
 
 # Create a new CSV file for updated status
 updated_file_path = "profile_links_updated.csv"
@@ -75,8 +84,8 @@ with open(updated_file_path, 'w', newline='', encoding='latin1') as updated_csv:
 
     for profile_link in profile_links:
         try:
-            if messages_sent >= max_messages:
-                print("Stress test limit reached. Exiting...")
+            if MAX_MESSAGES_PER_RUN is not None and messages_sent >= MAX_MESSAGES_PER_RUN:
+                print("Message cap reached (MAX_MESSAGES_PER_RUN). Exiting...")
                 break
 
             driver.get(profile_link)
@@ -130,9 +139,12 @@ with open(updated_file_path, 'w', newline='', encoding='latin1') as updated_csv:
             if not selected_message.strip():
                 raise RuntimeError("Selected message became empty after removing unsupported characters.")
 
-            for letters in selected_message:
-                msg.send_keys(letters)
-                time.sleep(random.uniform(0.1, 0.3))
+            if HUMAN_LIKE_TYPING:
+                for letters in selected_message:
+                    msg.send_keys(letters)
+                    time.sleep(random.uniform(*TYPING_DELAY_PER_CHAR))
+            else:
+                msg.send_keys(selected_message)
 
             msg.send_keys(Keys.ENTER)
             print("Message sent to\t", profile_link)
@@ -143,14 +155,14 @@ with open(updated_file_path, 'w', newline='', encoding='latin1') as updated_csv:
             writer.writerow([profile_link, "Completed"])
             print(f"Profile link {profile_link} marked as 'Completed' in the original file")
 
-            # Pause the script to avoid being detected as a bot
-            time.sleep(random.uniform(3.2, 4.5))
+            time.sleep(random.uniform(*DELAY_AFTER_SEND_SEC))
 
-            # Implemented time interval check with a random additional delay to not be detected as a bot
-            if messages_sent % max_messages == 0:
-                additional_delay = random.uniform(1, 60)  # Random number of seconds (1 to 60)
-                total_delay = 240 + additional_delay  # 4 minutes + additional random seconds
-                print(f"Waiting for {total_delay / 60} minutes to avoid detection...")
+            if (
+                LONG_COOLDOWN_AFTER_EVERY_N_SENDS > 0
+                and messages_sent % LONG_COOLDOWN_AFTER_EVERY_N_SENDS == 0
+            ):
+                total_delay = random.uniform(*LONG_COOLDOWN_SEC)
+                print(f"Long cooldown: waiting {total_delay / 60:.1f} minutes...")
                 time.sleep(total_delay)
 
         except Exception as e:
