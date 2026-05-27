@@ -43,20 +43,10 @@ number = 1
 
 # The script will randomly send any message from the array to each user profile
 messages = [
-    """Hi ✨
-
-We’re Aural Essence — a D2C wellness brand crafting pure, steam-distilled botanical hydrosols inspired by nature and mindful self-care.
-
-We’ve been genuinely loving your content, and we feel your aesthetic and vibe align beautifully with our brand 🌿
-
-We’d love to explore a barter collaboration with you! If you’re open to it, we’d be happy to send you a curated set of our hydrosols in exchange for a reel/story/review created in your own authentic style.
-
+    """Hi ✨ We’re Aural Essence — a D2C wellness brand crafting pure, steam-distilled botanical hydrosols inspired by nature and mindful self-care. We’ve been genuinely loving your content, and we feel your aesthetic and vibe align beautifully with our brand 🌿 We’d love to explore a barter collaboration with you! If you’re open to it, we’d be happy to send you a curated set of our hydrosols in exchange for a reel/story/review created in your own authentic style.
 You can explore us here:
-
 Instagram: "@auralessenceindia" (https://www.instagram.com/auralessenceindia?igsh=eTNsNnlyamwwZzVn)
-
 Website: "Aural Essence Official Website" (https://www.auralessence.in)
-
 Let us know if this interests you — we’d love to connect ✨""",
     # Add more messages as needed
 ]
@@ -64,11 +54,12 @@ Let us know if this interests you — we’d love to connect ✨""",
 # --- pacing (faster = higher spam / automation detection risk) ---
 # None = process every row in the CSV. Set an int (e.g. 10) to cap sends per run ("stress test").
 MAX_MESSAGES_PER_RUN = None
-# False = paste the whole message at once (fast). True = type one character at a time (slow).
-HUMAN_LIKE_TYPING = False
-TYPING_DELAY_PER_CHAR = (0.05, 0.12)  # only used if HUMAN_LIKE_TYPING is True
-# Random pause after each successful send, in seconds (was ~3.2–4.5).
-DELAY_AFTER_SEND_SEC = (1.0, 2.0)
+# "instant" = paste whole message | "word" = type word-by-word (moderate) | "char" = slowest
+TYPING_MODE = "word"
+TYPING_DELAY_PER_CHAR = (0.1, 0.1)   # used when TYPING_MODE == "char"
+TYPING_DELAY_PER_WORD = (0.1, 0.2)   # used when TYPING_MODE == "word"
+# Random pause after each successful send, in seconds.
+DELAY_AFTER_SEND_SEC = (3.5, 5.0)
 # Long cooldown: 0 = disabled. If N > 0, after every N successful sends, wait LONG_COOLDOWN_SEC.
 LONG_COOLDOWN_AFTER_EVERY_N_SENDS = 0
 LONG_COOLDOWN_SEC = (120, 300)  # 2–5 minutes when enabled
@@ -139,10 +130,17 @@ with open(updated_file_path, 'w', newline='', encoding='latin1') as updated_csv:
             if not selected_message.strip():
                 raise RuntimeError("Selected message became empty after removing unsupported characters.")
 
-            if HUMAN_LIKE_TYPING:
+            if TYPING_MODE == "char":
                 for letters in selected_message:
                     msg.send_keys(letters)
                     time.sleep(random.uniform(*TYPING_DELAY_PER_CHAR))
+            elif TYPING_MODE == "word":
+                words = selected_message.split()
+                for i, word in enumerate(words):
+                    if i > 0:
+                        msg.send_keys(" ")
+                    msg.send_keys(word)
+                    time.sleep(random.uniform(*TYPING_DELAY_PER_WORD))
             else:
                 msg.send_keys(selected_message)
 
